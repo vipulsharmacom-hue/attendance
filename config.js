@@ -4,6 +4,6 @@
     appName: the name shown while the app opens
 */
 window.APP_CONFIG = {
-  appUrl: 'PASTE_YOUR_ATTENDANCE_LINK_HERE',
+  appUrl: 'https://script.google.com/macros/s/AKfycbwWMhew4v0pzoIDKzYOeKkrdaft1hbVd-uJ_lw1sS6X48DeSGP6BWvcwxjPGMtc8CMP/exec',
   appName: 'Kasturi Associates'
 };
