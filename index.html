@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Attendance</title>
+<meta name="theme-color" content="#F7F4EE">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Attendance">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<script src="config.js"></script>
+<style>
+  :root { --bg:#F7F4EE; --ink:#1A1712; --muted:#6B6457; --gold:#A67C2E; }
+  html, body { margin:0; height:100%; background:var(--bg); overflow:hidden;
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Noto Sans Devanagari",Arial,sans-serif; color:var(--ink); }
+  #app { position:fixed; left:0; right:0; top:env(safe-area-inset-top); bottom:env(safe-area-inset-bottom);
+    width:100%; height:calc(100% - env(safe-area-inset-top) - env(safe-area-inset-bottom)); border:0; background:var(--bg); }
+  .screen { position:fixed; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center;
+    gap:14px; padding:24px; text-align:center; background:var(--bg); z-index:2; }
+  .screen img { width:88px; height:88px; border-radius:20px; box-shadow:0 4px 14px rgba(40,30,10,.15); }
+  .screen h1 { margin:6px 0 0; font-size:20px; }
+  .screen p { margin:0; color:var(--muted); font-size:15px; line-height:1.5; max-width:340px; }
+  .screen button { border:0; border-radius:12px; background:var(--ink); color:#fff; font-size:16px; font-weight:700;
+    padding:13px 26px; cursor:pointer; font-family:inherit; }
+  .dots { display:flex; gap:6px; }
+  .dots span { width:8px; height:8px; border-radius:50%; background:var(--gold); opacity:.3; animation:b 1.2s infinite; }
+  .dots span:nth-child(2) { animation-delay:.2s; } .dots span:nth-child(3) { animation-delay:.4s; }
+  @keyframes b { 50% { opacity:1; } }
+  @media (prefers-reduced-motion: reduce) { .dots span { animation:none; opacity:.8; } }
+  #install { position:fixed; left:12px; right:12px; bottom:calc(12px + env(safe-area-inset-bottom)); z-index:3;
+    background:#fff; border-radius:16px; box-shadow:0 8px 28px rgba(0,0,0,.18); padding:14px 14px 12px;
+    display:flex; gap:12px; align-items:center; }
+  #install img { width:44px; height:44px; border-radius:10px; flex-shrink:0; }
+  #install .t { flex:1; font-size:14px; line-height:1.4; }
+  #install .t > b { display:block; font-size:15px; margin-bottom:2px; }
+  #install .t small { display:block; }
+  #install .t small { color:var(--muted); }
+  #install .go { border:0; border-radius:10px; background:var(--gold); color:#fff; font-weight:700; font-size:14px;
+    padding:10px 14px; cursor:pointer; font-family:inherit; }
+  #install .x { border:0; background:none; font-size:22px; line-height:1; color:var(--muted); cursor:pointer; padding:4px 6px; }
+  [hidden] { display:none !important; }
+</style>
+</head>
+<body>
+  <div id="splash" class="screen">
+    <img src="icons/icon-192.png" alt="">
+    <h1 id="appName">Attendance</h1>
+    <div class="dots" aria-label="Loading"><span></span><span></span><span></span></div>
+  </div>
+
+  <div id="offline" class="screen" hidden>
+    <img src="icons/icon-192.png" alt="">
+    <h1>No internet</h1>
+    <p>Please turn on mobile data or Wi-Fi.<br>इंटरनेट चालू करें, फिर दोबारा कोशिश करें।</p>
+    <button type="button" id="retry">Try again · फिर कोशिश करें</button>
+  </div>
+
+  <div id="setup" class="screen" hidden>
+    <h1>One step left</h1>
+    <p>Open <b>config.js</b> and paste the attendance link (it ends with <b>/exec</b>) in place of
+      PASTE_YOUR_ATTENDANCE_LINK_HERE.</p>
+  </div>
+
+  <iframe id="app" title="Attendance" hidden></iframe>
+
+  <div id="install" role="dialog" aria-label="Install the app" hidden>
+    <img src="icons/icon-192.png" alt="">
+    <div class="t" id="installText"></div>
+    <button type="button" class="go" id="installGo" hidden>Install</button>
+    <button type="button" class="x" id="installX" aria-label="Close">×</button>
+  </div>
+
+<script>
+(function () {
+  var $ = function (id) { return document.getElementById(id); };
+  var cfg = window.APP_CONFIG || {};
+  var url = String(cfg.appUrl || '').trim();
+  var loaded = false, slowTimer = null;
+  if (cfg.appName) { $('appName').textContent = cfg.appName; document.title = cfg.appName + ' – Attendance'; }
+
+  function show(id) { ['splash', 'offline', 'setup'].forEach(function (s) { $(s).hidden = s !== id; }); }
+
+  function start() {
+    if (!/^https:\/\/script\.google\.com\/(a\/[^\/]+\/)?macros\/s\/[A-Za-z0-9_-]+\/exec/.test(url)) { show('setup'); return; }
+    if (!navigator.onLine) { show('offline'); return; }
+    show('splash');
+    loaded = false;
+    var src = url.split('?')[0] + location.search;          // ?admin=1 opens the admin page
+    var f = $('app');
+    f.onload = function () { loaded = true; clearTimeout(slowTimer); f.hidden = false; show(''); };
+    f.src = src;
+    clearTimeout(slowTimer);
+    slowTimer = setTimeout(function () { if (!loaded && !navigator.onLine) show('offline'); }, 15000);
+  }
+
+  $('retry').addEventListener('click', start);
+  window.addEventListener('online', function () { if (!loaded) start(); });
+  window.addEventListener('offline', function () { if (!loaded) show('offline'); });
+
+  /* ── install help (shown once a day at most, never inside the installed app) ── */
+  var standalone = (window.matchMedia && matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true;
+  var KEY = 'att_install_hint';
+  function snoozed() { try { return Number(localStorage.getItem(KEY) || 0) > Date.now(); } catch (e) { return false; } }
+  function snooze() { try { localStorage.setItem(KEY, String(Date.now() + 86400000)); } catch (e) {} $('install').hidden = true; }
+  $('installX').addEventListener('click', snooze);
+
+  var deferred = null;
+  window.addEventListener('beforeinstallprompt', function (e) {           // Android / Chrome
+    e.preventDefault(); deferred = e;
+    if (standalone || snoozed()) return;
+    $('installText').innerHTML = '<b>Install the app</b><small>Phone pe app install karein — ek tap mein khulega.</small>';
+    $('installGo').hidden = false; $('install').hidden = false;
+  });
+  $('installGo').addEventListener('click', function () {
+    if (!deferred) return;
+    deferred.prompt();
+    deferred.userChoice.then(function () { deferred = null; $('install').hidden = true; });
+  });
+  window.addEventListener('appinstalled', function () { $('install').hidden = true; });
+
+  var ios = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  if (ios && !standalone && !snoozed()) {                                  // iPhone / iPad (Safari)
+    $('installText').innerHTML = '<b>Add to Home Screen</b><small>Tap <b>Share ⬆︎</b> below, then <b>Add to Home Screen</b>.<br>नीचे Share ⬆︎ दबाएँ → Add to Home Screen।</small>';
+    $('install').hidden = false;
+  }
+
+  if ('serviceWorker' in navigator) {
+    window.addEventListener('load', function () { navigator.serviceWorker.register('sw.js').catch(function () {}); });
+  }
+  start();
+})();
+</script>
+</body>
+</html>
