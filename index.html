@@ -104,7 +104,26 @@
      of the login here, on this site. Only the attendance page (from googleusercontent.com) may use it,
      and only these three keys. */
   var SAVED = 'att_saved_';
-  var KEYS = ['team_attendance_user', 'team_attendance_lang', 'team_attendance_mode'];
+  var KEYS = ['team_attendance_user', 'team_attendance_lang', 'team_attendance_mode', 'team_attendance_live'];
+
+  /* ── LIVE LOCATION (v11) ── Google's page inside may not ask for location, so this app reads the GPS
+     (only after the person taps Start inside) and passes each point to it. The screen is kept on meanwhile. */
+  var locWatch = null, locTo = null, wake = null;
+  function locPost(m) { if (!locTo) return; m.ka = 1; try { locTo.w.postMessage(m, locTo.o); } catch (err) {} }
+  function wakeOn() { try { if (navigator.wakeLock) navigator.wakeLock.request('screen').then(function (w) { wake = w; }).catch(function () {}); } catch (err) {} }
+  function wakeOff() { try { if (wake) wake.release(); } catch (err) {} wake = null; }
+  document.addEventListener('visibilitychange', function () { if (locWatch !== null && document.visibilityState === 'visible') wakeOn(); });
+  function locStart(src, origin) {
+    locTo = { w: src, o: origin };
+    locPost({ op: 'loc-ack' });
+    if (!navigator.geolocation) { locPost({ op: 'loc-err', code: 0 }); return; }
+    if (locWatch !== null) navigator.geolocation.clearWatch(locWatch);
+    locWatch = navigator.geolocation.watchPosition(function (p) {
+      locPost({ op: 'loc', lat: p.coords.latitude, lng: p.coords.longitude, acc: p.coords.accuracy, ts: p.timestamp });
+    }, function (err) { locPost({ op: 'loc-err', code: err.code }); }, { enableHighAccuracy: true, maximumAge: 15000, timeout: 30000 });
+    wakeOn();
+  }
+  function locStop() { if (locWatch !== null && navigator.geolocation) navigator.geolocation.clearWatch(locWatch); locWatch = null; wakeOff(); }
   window.addEventListener('message', function (e) {
     if (!/^https:\/\/[a-z0-9-]+\.googleusercontent\.com$/.test(e.origin)) return;
     var d = e.data;
@@ -118,6 +137,10 @@
         localStorage.setItem(SAVED + d.k, d.v);
       } else if (d.op === 'del' && KEYS.indexOf(d.k) >= 0) {
         localStorage.removeItem(SAVED + d.k);
+      } else if (d.op === 'loc-start') {
+        locStart(e.source, e.origin);
+      } else if (d.op === 'loc-stop') {
+        locStop();
       }
     } catch (err) { /* storage blocked: the page inside still works, it just asks for login */ }
   });
