@@ -89,7 +89,7 @@
     if (!navigator.onLine) { show('offline'); return; }
     show('splash');
     loaded = false;
-    var src = url.split('?')[0] + location.search;          // ?admin=1 opens the admin page
+    var src = url.split('?')[0] + location.search;
     var f = $('app');
     f.onload = function () { loaded = true; clearTimeout(slowTimer); f.hidden = false; show(''); };
     f.src = src;
@@ -98,6 +98,29 @@
   }
 
   $('retry').addEventListener('click', start);
+
+  /* ── LOGIN MEMORY (v9) ──
+     Phones often wipe the memory of the Google page shown inside this app, so that page keeps a copy
+     of the login here, on this site. Only the attendance page (from googleusercontent.com) may use it,
+     and only these three keys. */
+  var SAVED = 'att_saved_';
+  var KEYS = ['team_attendance_user', 'team_attendance_lang', 'team_attendance_mode'];
+  window.addEventListener('message', function (e) {
+    if (!/^https:\/\/[a-z0-9-]+\.googleusercontent\.com$/.test(e.origin)) return;
+    var d = e.data;
+    if (!d || d.ka !== 1 || !e.source) return;
+    try {
+      if (d.op === 'get') {
+        var kv = {};
+        KEYS.forEach(function (k) { var v = localStorage.getItem(SAVED + k); if (v !== null) kv[k] = v; });
+        e.source.postMessage({ ka: 1, op: 'kv', kv: kv }, e.origin);
+      } else if (d.op === 'set' && KEYS.indexOf(d.k) >= 0 && typeof d.v === 'string' && d.v.length < 500) {
+        localStorage.setItem(SAVED + d.k, d.v);
+      } else if (d.op === 'del' && KEYS.indexOf(d.k) >= 0) {
+        localStorage.removeItem(SAVED + d.k);
+      }
+    } catch (err) { /* storage blocked: the page inside still works, it just asks for login */ }
+  });
   window.addEventListener('online', function () { if (!loaded) start(); });
   window.addEventListener('offline', function () { if (!loaded) show('offline'); });
 
