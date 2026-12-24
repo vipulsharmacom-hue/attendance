@@ -141,6 +141,12 @@
         locStart(e.source, e.origin);
       } else if (d.op === 'loc-stop') {
         locStop();
+      } else if (d.op === 'loc-once') {
+        if (!navigator.geolocation) { e.source.postMessage({ ka: 1, op: 'loc-once-r', err: 0 }, e.origin); }
+        else navigator.geolocation.getCurrentPosition(
+          function (pos) { e.source.postMessage({ ka: 1, op: 'loc-once-r', lat: pos.coords.latitude, lng: pos.coords.longitude, acc: pos.coords.accuracy }, e.origin); },
+          function (err) { e.source.postMessage({ ka: 1, op: 'loc-once-r', err: err.code }, e.origin); },
+          { enableHighAccuracy: true, maximumAge: 10000, timeout: 12000 });
       }
     } catch (err) { /* storage blocked: the page inside still works, it just asks for login */ }
   });
